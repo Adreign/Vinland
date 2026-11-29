@@ -166,7 +166,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="No sensor connected"
+                            android:text="Check Your Soil"
                             android:textColor="#5C6B5F"
                             android:textSize="12.5sp" />
                     </LinearLayout>
