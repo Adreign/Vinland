@@ -59,6 +59,8 @@ public class SettingsActivity extends AppCompatActivity {
         actvBarangay.setAdapter(barangayAdapter);
 
         btnBack.setOnClickListener(v -> finish());
+        findViewById(R.id.btnOpenProfile).setOnClickListener(v -> startActivity(
+                new android.content.Intent(this, com.vinland.app.profile.ProfileActivity.class)));
         btnResetPassword.setOnClickListener(v -> sendPasswordResetEmail());
         btnSaveSettings.setOnClickListener(v -> saveSettingsToFirestore());
 

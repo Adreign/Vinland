@@ -80,7 +80,10 @@ public class RecommendationActivity extends AppCompatActivity {
 
     // Monitor Crops: crops checked last time (saved on the user's profile), and the latest results
     private final List<String> preselectedCrops = new ArrayList<>();
-    private boolean cropsLoaded = false, userLoaded = false;
+    private boolean cropsLoaded = false, userLoaded = false, plantingsLoaded = false;
+    // Lowercase names of the crops the gardener started with "Start Planting" and hasn't harvested yet.
+    // Monitor Crops only offers these.
+    private final java.util.Set<String> plantedCrops = new java.util.LinkedHashSet<>();
     private List<CropHealthChecker.Result> lastHealthResults = new ArrayList<>();
 
     // Advice rules written by the admin on the web admin "Recommendation Management" page
@@ -282,11 +285,15 @@ public class RecommendationActivity extends AppCompatActivity {
                 });
     }
 
-    /** Fills the crop dropdown once both the crop list and the user's profile have loaded. */
+    /** Fills the crop dropdown with the crops the gardener is growing (active plantings). */
     private void buildCropChips() {
-        if (!cropsLoaded || !userLoaded) return;
+        if (!cropsLoaded || !userLoaded || !plantingsLoaded) return;
 
-        List<Crop> crops = new ArrayList<>(cropMap.values());
+        List<Crop> crops = new ArrayList<>();
+        for (String key : plantedCrops) {
+            Crop crop = cropMap.get(key);
+            if (crop != null) crops.add(crop);
+        }
         crops.sort((a, b) -> a.getName().compareToIgnoreCase(b.getName()));
 
         ArrayAdapter<Crop> adapter = new ArrayAdapter<Crop>(this,
@@ -307,19 +314,33 @@ public class RecommendationActivity extends AppCompatActivity {
             hideInputError();
         });
 
-        // Start with the crop monitored last time, if it still exists.
-        selectedCropKey = null;
-        for (String key : preselectedCrops) {
-            if (cropMap.containsKey(key)) {
-                selectCrop(key);
-                break;
+        // Keep the current pick if it's still planted; else the crop monitored last time; else the first one.
+        String keep = selectedCropKey != null && plantedCrops.contains(selectedCropKey) ? selectedCropKey : null;
+        if (keep == null) {
+            for (String key : preselectedCrops) {
+                if (plantedCrops.contains(key) && cropMap.containsKey(key)) {
+                    keep = key;
+                    break;
+                }
             }
         }
+        if (keep == null && !crops.isEmpty()) keep = crops.get(0).getName().toLowerCase(Locale.ROOT);
+        selectedCropKey = null;
+        actvCropDropdown.setText("", false);
+        if (keep != null) selectCrop(keep);
 
+        findViewById(R.id.layoutCropDropdown).setEnabled(!crops.isEmpty());
+        actvCropDropdown.setEnabled(!crops.isEmpty());
         if (crops.isEmpty()) {
-            tvCropPickerStatus.setText("No crops found in the database.");
+            tvCropPickerStatus.setText("You haven't started planting anything yet. Tap here to open the "
+                    + "Planting Calendar, pick a crop and tap Start Planting. It will show up here.");
+            tvCropPickerStatus.setTextColor(Color.parseColor("#1F4D32"));
+            tvCropPickerStatus.setPadding(0, dpToPx(10), 0, 0);
+            tvCropPickerStatus.setOnClickListener(v -> startActivity(
+                    new Intent(this, com.vinland.app.calendar.PlantingCalendarActivity.class)));
             tvCropPickerStatus.setVisibility(View.VISIBLE);
         } else {
+            tvCropPickerStatus.setOnClickListener(null);
             tvCropPickerStatus.setVisibility(View.GONE);
         }
     }
@@ -499,6 +520,41 @@ public class RecommendationActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        loadPlantedCrops(); // also refreshes after starting a planting and coming back
+    }
+
+    /** Loads the crops of the gardener's active plantings (My Plantings). */
+    private void loadPlantedCrops() {
+        if (mAuth.getCurrentUser() == null) {
+            plantedCrops.clear();
+            plantingsLoaded = true;
+            buildCropChips();
+            return;
+        }
+        com.vinland.app.planting.PlantingRepository.plantings(mAuth.getCurrentUser().getUid())
+                .whereEqualTo("status", com.vinland.app.planting.Planting.ACTIVE)
+                .get()
+                .addOnSuccessListener(snap -> {
+                    plantedCrops.clear();
+                    for (DocumentSnapshot doc : snap.getDocuments()) {
+                        String name = doc.getString("cropName");
+                        if (name != null && !name.trim().isEmpty()) {
+                            plantedCrops.add(name.trim().toLowerCase(Locale.ROOT));
+                        }
+                    }
+                    plantingsLoaded = true;
+                    buildCropChips();
+                })
+                .addOnFailureListener(e -> {
+                    if (plantingsLoaded) return; // keep the list we already have
+                    tvCropPickerStatus.setText("Could not load your plantings. Check your internet and reopen this screen.");
+                    tvCropPickerStatus.setVisibility(View.VISIBLE);
+                });
+    }
+
+    @Override
     protected void onDestroy() {
         super.onDestroy();
     }
@@ -547,7 +603,9 @@ public class RecommendationActivity extends AppCompatActivity {
         if (mode == MODE_MONITOR_CROPS) {
             List<Crop> selected = getSelectedCrops();
             if (selected.isEmpty()) {
-                showInputError("Choose a crop or plant to monitor.");
+                showInputError(plantedCrops.isEmpty()
+                        ? "Start planting a crop first (Planting Calendar → Start Planting), then monitor it here."
+                        : "Choose a crop or plant to monitor.");
                 return;
             }
             hideInputError();
