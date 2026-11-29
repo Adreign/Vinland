@@ -66,6 +66,8 @@ public class MyPlantingsActivity extends AppCompatActivity {
         tvSubtitle = findViewById(R.id.tvSubtitle);
 
         findViewById(R.id.tvBack).setOnClickListener(v -> finish());
+        findViewById(R.id.btnHarvestHistory).setOnClickListener(v ->
+                startActivity(new Intent(this, HarvestHistoryActivity.class)));
         findViewById(R.id.btnOpenCalendar).setOnClickListener(v ->
                 startActivity(new Intent(this, PlantingCalendarActivity.class)));
     }
@@ -260,7 +262,9 @@ public class MyPlantingsActivity extends AppCompatActivity {
         batch.update(PlantingRepository.plantings(uid).document(p.getId()), end);
         batch.commit()
                 .addOnSuccessListener(u -> {
-                    Snackbar.make(layoutPlantings, "🧺 Harvest saved. Great job!", Snackbar.LENGTH_LONG).show();
+                    Snackbar.make(layoutPlantings, "🧺 Harvest saved. Great job!", Snackbar.LENGTH_LONG)
+                            .setAction("View", v -> startActivity(new Intent(this, HarvestHistoryActivity.class)))
+                            .show();
                     load();
                 })
                 .addOnFailureListener(e ->

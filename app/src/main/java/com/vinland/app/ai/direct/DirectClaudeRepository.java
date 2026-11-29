@@ -62,8 +62,18 @@ public class DirectClaudeRepository implements AiRecommendationRepository {
     private final SharedPreferences prefs;
     private final FirebaseFirestore db;
     private final SavedRecommendations saved;
+    /** Set for a new soil test (crop suggestions only); null for normal garden advice. */
+    private final Map<String, Object> newSoil;
+    private final String cachePrefix;
 
     public DirectClaudeRepository(Context context) {
+        this(context, null);
+    }
+
+    /** @param newSoil moisture/ph/nitrogen/phosphorus/potassium of a new soil test, or null */
+    public DirectClaudeRepository(Context context, Map<String, Object> newSoil) {
+        this.newSoil = newSoil;
+        this.cachePrefix = newSoil != null ? "cache_newsoil_" : "cache_";
         this.app = context.getApplicationContext();
         this.prefs = app.getSharedPreferences("ai_recommendations", Context.MODE_PRIVATE);
         this.db = FirebaseFirestore.getInstance();
@@ -81,7 +91,8 @@ public class DirectClaudeRepository implements AiRecommendationRepository {
     public void getCached(Callback<AiRecommendationResponse> callback) {
         String uid = currentUid();
         AiRecommendationResponse cached = null;
-        if (uid != null) {
+        // A new soil test should not flash the crops suggested for an older soil.
+        if (uid != null && newSoil == null) {
             JSONObject doc = readCache(uid);
             if (doc != null) {
                 try {
@@ -95,7 +106,7 @@ public class DirectClaudeRepository implements AiRecommendationRepository {
     }
 
     private JSONObject readCache(String uid) {
-        String json = prefs.getString("cache_" + uid, null);
+        String json = prefs.getString(cachePrefix + uid, null);
         if (json == null) return null;
         try {
             return new JSONObject(json);
@@ -139,8 +150,18 @@ public class DirectClaudeRepository implements AiRecommendationRepository {
     /** Runs on the background thread. */
     private AiRecommendationResponse run(String uid, boolean force) throws Exception {
         long now = System.currentTimeMillis();
-        GardenPrompt.Built prompt = GardenPrompt.build(loadRaw(uid), now);
-        String fingerprint = sha256(ClaudeClient.MODEL + prompt.cropBlock + prompt.userBlock);
+        GardenPrompt.Built prompt;
+        if (newSoil != null) {
+            DocumentReference userRef = db.collection("users").document(uid);
+            Map<String, Object> user = getDoc(userRef.get());
+            Object barangay = user != null ? user.get("barangay") : null;
+            prompt = GardenPrompt.buildNewSoil(
+                    getDocs(db.collection("crops").limit(GardenPrompt.MAX_CROPS * 2L).get()),
+                    newSoil, barangay instanceof String ? (String) barangay : null, now);
+        } else {
+            prompt = GardenPrompt.build(loadRaw(uid), now);
+        }
+        String fingerprint = sha256(ClaudeClient.MODEL + prompt.systemPrompt + prompt.cropBlock + prompt.userBlock);
         JSONObject cache = readCache(uid);
 
         // 1. Same garden data as last time and still fresh: reuse it, no AI call.
@@ -153,7 +174,9 @@ public class DirectClaudeRepository implements AiRecommendationRepository {
         if (!prompt.hasReading || prompt.cropNames.isEmpty()) {
             JSONArray missing = new JSONArray();
             if (!prompt.hasReading) {
-                missing.put("No soil reading yet. Connect your sensor or save a reading on the Soil Monitoring screen.");
+                missing.put(newSoil != null
+                        ? "The new soil reading is empty. Go back, wait for the sensor reading, and tap Recommend crops again."
+                        : "No soil reading yet. Connect your sensor or save a reading on the Soil Monitoring screen.");
             }
             if (prompt.cropNames.isEmpty()) missing.put("The crop database is empty.");
             JSONObject doc = new JSONObject()
@@ -180,7 +203,7 @@ public class DirectClaudeRepository implements AiRecommendationRepository {
 
         ClaudeClient claude = new ClaudeClient(BuildConfig.ANTHROPIC_API_KEY);
         for (int attempt = 1; attempt <= 2; attempt++) { // one retry on an unusable answer
-            String json = claude.generate(prompt.cropBlock, prompt.userBlock);
+            String json = claude.generate(prompt.systemPrompt, prompt.cropBlock, prompt.userBlock);
             RecommendationValidator.Result v = RecommendationValidator.validate(json, prompt.cropNames);
             if (v == null) {
                 Log.w(TAG, "unusable AI answer, attempt " + attempt);
@@ -222,7 +245,7 @@ public class DirectClaudeRepository implements AiRecommendationRepository {
     }
 
     private void saveCache(String uid, JSONObject doc) {
-        prefs.edit().putString("cache_" + uid, doc.toString()).apply();
+        prefs.edit().putString(cachePrefix + uid, doc.toString()).apply();
     }
 
     // ----------------------------------------------------------------- limits

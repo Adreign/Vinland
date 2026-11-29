@@ -19,6 +19,14 @@ import com.vinland.app.ai.model.AiRecommendationResponse;
 /** Shows AI recommendations: cached result instantly, refresh button, last-updated time, AI note. */
 public class AiRecommendationActivity extends AppCompatActivity {
 
+    /** Set to true (plus the five soil values below) to get crop suggestions for a new soil test. */
+    public static final String EXTRA_NEW_SOIL = "new_soil";
+    public static final String EXTRA_MOISTURE = "moisture";
+    public static final String EXTRA_PH = "ph";
+    public static final String EXTRA_NITROGEN = "nitrogen";
+    public static final String EXTRA_PHOSPHORUS = "phosphorus";
+    public static final String EXTRA_POTASSIUM = "potassium";
+
     private TextView tvLastUpdated, btnRefresh, tvDisclaimer, tvBanner, tvSoilStatus, tvSummary;
     private TextView tvMessageIcon, tvMessageTitle, tvMessageBody, tvMissing, tvQuota, tvRecsHeader;
     private ProgressBar progressRefresh;
@@ -57,8 +65,24 @@ public class AiRecommendationActivity extends AppCompatActivity {
         findViewById(R.id.btnSavedRecommendations).setOnClickListener(v ->
                 startActivity(new android.content.Intent(this, SavedRecommendationsActivity.class)));
 
+        java.util.Map<String, Object> newSoil = null;
+        android.content.Intent intent = getIntent();
+        if (intent.getBooleanExtra(EXTRA_NEW_SOIL, false)) {
+            newSoil = new java.util.HashMap<>();
+            newSoil.put("moisture", intent.getDoubleExtra(EXTRA_MOISTURE, Double.NaN));
+            newSoil.put("ph", intent.getDoubleExtra(EXTRA_PH, Double.NaN));
+            newSoil.put("nitrogen", intent.getDoubleExtra(EXTRA_NITROGEN, Double.NaN));
+            newSoil.put("phosphorus", intent.getDoubleExtra(EXTRA_PHOSPHORUS, Double.NaN));
+            newSoil.put("potassium", intent.getDoubleExtra(EXTRA_POTASSIUM, Double.NaN));
+            ((TextView) findViewById(R.id.tvScreenTitle)).setText("AI Crop Suggestions");
+            ((TextView) findViewById(R.id.tvSummaryHeader)).setText("Your new soil");
+            tvRecsHeader.setText("Crops to plant");
+            ((TextView) findViewById(R.id.tvLoadingText)).setText(
+                    "Checking your new soil and picking crops…\nThis can take up to 30 seconds.");
+        }
+
         viewModel = new ViewModelProvider(this,
-                new AiRecommendationViewModel.Factory(new com.vinland.app.ai.direct.DirectClaudeRepository(this)))
+                new AiRecommendationViewModel.Factory(new com.vinland.app.ai.direct.DirectClaudeRepository(this, newSoil)))
                 .get(AiRecommendationViewModel.class);
 
         btnRefresh.setOnClickListener(v -> viewModel.refresh());
@@ -80,7 +104,7 @@ public class AiRecommendationActivity extends AppCompatActivity {
 
         AiRecommendationResponse data = state.data;
         if (data != null) {
-            tvDisclaimer.setText("🤖 " + data.disclaimer);
+            tvDisclaimer.setText(data.disclaimer);
             tvLastUpdated.setText("Updated " + DateUtils.getRelativeTimeSpanString(
                     data.generatedAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
                     + (data.cached ? " · saved" : ""));

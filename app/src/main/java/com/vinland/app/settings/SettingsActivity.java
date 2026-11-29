@@ -18,7 +18,6 @@ import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.SetOptions;
 import com.vinland.app.R;
-import com.vinland.app.notifications.NotificationHelper;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -29,7 +28,7 @@ public class SettingsActivity extends AppCompatActivity {
     private AutoCompleteTextView actvBarangay;
     private MaterialSwitch switchSoilAlerts, switchWeatherAlerts, switchPlantingTips;
     private TextView btnBack;
-    private MaterialButton btnTestSensor, btnResetPassword, btnSaveSettings;
+    private MaterialButton btnResetPassword, btnSaveSettings;
 
     private FirebaseAuth mAuth;
     private FirebaseFirestore db;
@@ -48,7 +47,6 @@ public class SettingsActivity extends AppCompatActivity {
         switchSoilAlerts = findViewById(R.id.switchSoilAlerts);
         switchWeatherAlerts = findViewById(R.id.switchWeatherAlerts);
         switchPlantingTips = findViewById(R.id.switchPlantingTips);
-        btnTestSensor = findViewById(R.id.btnTestSensor);
         btnResetPassword = findViewById(R.id.btnResetPassword);
         btnSaveSettings = findViewById(R.id.btnSaveSettings);
 
@@ -61,7 +59,6 @@ public class SettingsActivity extends AppCompatActivity {
         actvBarangay.setAdapter(barangayAdapter);
 
         btnBack.setOnClickListener(v -> finish());
-        btnTestSensor.setOnClickListener(v -> testHardwareConnection());
         btnResetPassword.setOnClickListener(v -> sendPasswordResetEmail());
         btnSaveSettings.setOnClickListener(v -> saveSettingsToFirestore());
 
@@ -99,48 +96,6 @@ public class SettingsActivity extends AppCompatActivity {
                         }
                     }
                 });
-    }
-
-    private void testHardwareConnection() {
-        String deviceId = etSensorDeviceId.getText() != null ? etSensorDeviceId.getText().toString().trim() : "";
-        if (TextUtils.isEmpty(deviceId)) {
-            Toast.makeText(this, "Please enter a valid ESP32 Hardware Device ID first.", Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        Toast.makeText(this, "📶 Ping sent to " + deviceId + "... Checking telemetry stream.", Toast.LENGTH_SHORT).show();
-
-        // Trigger a test system notification so the user can verify notifications
-        NotificationHelper.sendNotification(
-                this,
-                "🔔 Vinland Notification System Active",
-                "Connected to " + deviceId + ". Hardware telemetry and garden advisories are online 🟢"
-        );
-
-        db.collection("sensor_devices").document(deviceId)
-                .get()
-                .addOnSuccessListener(doc -> {
-                    if (doc.exists()) {
-                        Double moisture = doc.getDouble("moisture");
-                        Double ph = doc.getDouble("pH");
-                        new AlertDialog.Builder(this)
-                                .setTitle("✅ Sensor Hardware Online")
-                                .setMessage("Connected to ESP32 Node: " + deviceId + "\n\n" +
-                                        "• Moisture: " + (moisture != null ? moisture + "%" : "Active") + "\n" +
-                                        "• Soil pH: " + (ph != null ? ph : "Active") + "\n" +
-                                        "• Status: Telemetry Stream Live 🟢")
-                                .setPositiveButton("OK", null)
-                                .show();
-                    } else {
-                        new AlertDialog.Builder(this)
-                                .setTitle("📡 Node ID Ready")
-                                .setMessage("Node ID '" + deviceId + "' is saved for your account. Telemetry will sync automatically as soon as the ESP32 powers on.")
-                                .setPositiveButton("OK", null)
-                                .show();
-                    }
-                })
-                .addOnFailureListener(e ->
-                        Toast.makeText(this, "Could not ping hardware: " + e.getMessage(), Toast.LENGTH_SHORT).show());
     }
 
     private void sendPasswordResetEmail() {

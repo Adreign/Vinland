@@ -66,6 +66,26 @@ public class DirectClaudeTest {
     }
 
     @Test
+    public void newSoilPromptUsesOnlyTheNewReading() {
+        Map<String, Object> crop = new HashMap<>();
+        crop.put("name", "Pechay");
+        crop.put("phMin", 6.0);
+        crop.put("phMax", 7.0);
+        Map<String, Object> soil = new HashMap<>();
+        soil.put("ph", 6.5);
+        soil.put("moisture", Double.NaN); // missing value is dropped, not sent
+
+        GardenPrompt.Built b = GardenPrompt.buildNewSoil(Arrays.asList(crop), soil, "Pasong Tamo", 1_793_000_000_000L);
+        assertTrue(b.hasReading);
+        assertEquals(GardenPrompt.NEW_SOIL_SYSTEM_PROMPT, b.systemPrompt);
+        assertTrue(b.userBlock.contains("newSoilReading"));
+        assertTrue(b.userBlock.contains("\"score\": 100"));
+        assertFalse(b.userBlock.contains("recentSoilLogs"));
+        assertFalse(b.userBlock.contains("profile"));
+        assertFalse(GardenPrompt.buildNewSoil(Arrays.asList(crop), new HashMap<>(), null, 0).hasReading);
+    }
+
+    @Test
     public void noReadingMeansInsufficientData() {
         GardenPrompt.RawData raw = new GardenPrompt.RawData();
         assertFalse(GardenPrompt.build(raw, 1_793_000_000_000L).hasReading);

@@ -48,6 +48,7 @@
         <activity android:name=".ai.SavedRecommendationsActivity" android:exported="false" />
 
         <activity android:name=".planting.MyPlantingsActivity" android:exported="false" />
+        <activity android:name=".planting.HarvestHistoryActivity" android:exported="false" />
 
         <activity android:name=".profile.ProfileActivity" android:exported="false" />
 

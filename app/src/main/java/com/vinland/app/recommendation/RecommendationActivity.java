@@ -126,8 +126,7 @@ public class RecommendationActivity extends AppCompatActivity {
         findViewById(R.id.btnResetReadings).setOnClickListener(v -> resetReadings());
         btnSaveToHistory.setOnClickListener(v -> askNoteThenSave());
         View btnOpenAi = findViewById(R.id.btnOpenAiRecommendations);
-        btnOpenAi.setOnClickListener(v ->
-                startActivity(new Intent(this, com.vinland.app.ai.AiRecommendationActivity.class)));
+        btnOpenAi.setOnClickListener(v -> openAiScreen());
         tvChangeDevice.setOnClickListener(v -> showChangeDeviceDialog());
 
         cardModeNewSoil = findViewById(R.id.cardModeNewSoil);
@@ -189,6 +188,23 @@ public class RecommendationActivity extends AppCompatActivity {
         return sb.toString();
     }
 
+    /**
+     * New Soil: the AI only suggests crops to plant in the soil just tested.
+     * Monitor Crops: the normal AI garden advice about the crops already grown.
+     */
+    private void openAiScreen() {
+        Intent intent = new Intent(this, com.vinland.app.ai.AiRecommendationActivity.class);
+        if (mode == MODE_NEW_SOIL) {
+            intent.putExtra(com.vinland.app.ai.AiRecommendationActivity.EXTRA_NEW_SOIL, true);
+            intent.putExtra(com.vinland.app.ai.AiRecommendationActivity.EXTRA_MOISTURE, currentMoisture);
+            intent.putExtra(com.vinland.app.ai.AiRecommendationActivity.EXTRA_PH, currentPh);
+            intent.putExtra(com.vinland.app.ai.AiRecommendationActivity.EXTRA_NITROGEN, currentN);
+            intent.putExtra(com.vinland.app.ai.AiRecommendationActivity.EXTRA_PHOSPHORUS, currentP);
+            intent.putExtra(com.vinland.app.ai.AiRecommendationActivity.EXTRA_POTASSIUM, currentK);
+        }
+        startActivity(intent);
+    }
+
     /** Switches between "New Soil" and "Monitor Crops / Plants". */
     private void setMode(int newMode) {
         if (mode == newMode) return;
@@ -205,12 +221,14 @@ public class RecommendationActivity extends AppCompatActivity {
             tvInputHeader.setText("Test your new soil");
             tvInputSubheader.setText("Insert the NPK sensor into the new soil and wait for the live reading, then tap the button.");
             btnAnalyze.setText("Recommend crops");
+            ((MaterialButton) findViewById(R.id.btnOpenAiRecommendations)).setText("✨ Get AI crop suggestions");
             tvCropsSectionTitle.setText("Recommended crops for your soil");
             tvSummaryCropLabel.setText("Best crop match");
         } else {
             tvInputHeader.setText("Check your crop's soil");
             tvInputSubheader.setText("Insert the NPK sensor into the soil near your plant and wait for the live reading, then tap the button.");
             btnAnalyze.setText("Check my crop");
+            ((MaterialButton) findViewById(R.id.btnOpenAiRecommendations)).setText("✨ Get AI garden recommendations");
             tvCropsSectionTitle.setText("Your crop's soil health");
             tvSummaryCropLabel.setText("Your crop");
         }

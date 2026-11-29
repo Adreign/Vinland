@@ -84,6 +84,10 @@ public class DashboardActivity extends AppCompatActivity {
                 startActivity(new Intent(this, com.vinland.app.ai.SavedRecommendationsActivity.class)));
         findViewById(R.id.navMyPlantings).setOnClickListener(v ->
                 startActivity(new Intent(this, com.vinland.app.planting.MyPlantingsActivity.class)));
+        findViewById(R.id.btnStartPlanting).setOnClickListener(v ->
+                startActivity(new Intent(this, com.vinland.app.calendar.PlantingCalendarActivity.class)));
+        findViewById(R.id.navHarvestHistory).setOnClickListener(v ->
+                startActivity(new Intent(this, com.vinland.app.planting.HarvestHistoryActivity.class)));
         if (navSettings != null) {
             navSettings.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
         }

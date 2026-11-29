@@ -54,6 +54,11 @@ public class ClaudeClient {
 
     /** Returns the answer's JSON text, or null if it was cut off or empty (worth one retry). */
     public String generate(String cropBlock, String userBlock) throws ClaudeException {
+        return generate(GardenPrompt.SYSTEM_PROMPT, cropBlock, userBlock);
+    }
+
+    /** Same as above, with a chosen system prompt (garden advice or new-soil crop suggestions). */
+    public String generate(String systemPrompt, String cropBlock, String userBlock) throws ClaudeException {
         Map<String, Object> schema = RecommendationValidator.schema();
         JsonOutputFormat.Schema.Builder schemaBuilder = JsonOutputFormat.Schema.builder();
         for (Map.Entry<String, Object> e : schema.entrySet()) {
@@ -63,7 +68,7 @@ public class ClaudeClient {
         MessageCreateParams params = MessageCreateParams.builder()
                 .model(MODEL)
                 .maxTokens(MAX_TOKENS)
-                .system(GardenPrompt.SYSTEM_PROMPT)
+                .system(systemPrompt)
                 .addUserMessageOfContentBlockParams(Arrays.asList(
                         // The crop list is the same for every user, so it is cached by Claude (cheaper).
                         ContentBlockParam.ofText(TextBlockParam.builder()

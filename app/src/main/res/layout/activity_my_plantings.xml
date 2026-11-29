@@ -161,6 +161,18 @@
                 android:textSize="13sp"
                 android:visibility="gone" />
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnHarvestHistory"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="14dp"
+                android:text="🧺 Harvest History"
+                android:textAllCaps="false"
+                android:textColor="#1F4D32"
+                app:cornerRadius="14dp"
+                app:strokeColor="#1F4D32" />
+
             <!-- One card per planting, filled in code -->
             <LinearLayout
                 android:id="@+id/layoutPlantings"
